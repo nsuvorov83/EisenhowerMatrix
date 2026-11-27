@@ -494,11 +494,11 @@
 
     <div class="wip-section" id="wipSection">
         <h3>
-            📋 В работе 
+            <span data-i18n="wip_title">📋 В работе</span>
             <span class="wip-count" id="wipCount">0/3</span>
         </h3>
         <div class="wip-tasks" id="wipTasksList"></div>
-        <div class="wip-limit-warning" id="wipWarning" style="display: none;">
+        <div class="wip-limit-warning" id="wipWarning" style="display: none;" data-i18n="wip_limit_warning">
             ⚠️ Нельзя взять больше 3 задач одновременно. Завершите или верните одну из текущих.
         </div>
     </div>
@@ -602,7 +602,7 @@
                 </div>
             </div>
             <div class="sidebar-buttons">
-                <button class="btn-save-sidebar" onclick="saveQuadrantSettings()" data-i18n="btn_save">💾 Сохранить настройки</button>
+                <button class="btn-save-sidebar" onclick="saveQuadrantSettings(this)" data-i18n="btn_save">💾 Сохранить настройки</button>
                 <button class="btn-delete-sidebar" onclick="resetQuadrantSettings()" data-i18n="btn_reset">🔄 Сбросить к умолчанию</button>
             </div>
         </div>
@@ -721,7 +721,11 @@ const translations = {
         import_title: '📋 Импорт задач из текста', import_label: 'Вставьте текст (одна задача на строку)',
         import_hint_indent: '3 пробела или 1 Tab = уровень подзадачи (макс. 5 уровней)',
         subtasks_count: 'подзадач', cannot_complete_parent: 'Сначала завершите все подзадачи',
-        max_level_reached: 'Достигнут максимальный уровень вложенности (5)', already_root: 'Это уже корневая задача'
+        max_level_reached: 'Достигнут максимальный уровень вложенности (5)', already_root: 'Это уже корневая задача',
+        wip_title: '📋 В работе',
+        wip_limit_warning: '⚠️ Нельзя взять больше 3 задач одновременно. Завершите или верните одну из текущих.',
+        wip_badge: '🔄 В работе', wip_return_to_matrix: 'Вернуть в матрицу', wip_complete_task: 'Завершить задачу',
+        wip_take_to_work: 'Взять в работу', wip_return_from_work: 'Вернуть из работы'
     },
     en: {
         title: 'Eisenhower Matrix', btn_settings: '⚙️ Settings', btn_backup: '💾 Download Backup',
@@ -748,7 +752,11 @@ const translations = {
         import_title: '📋 Import Tasks from Text', import_label: 'Paste text (one task per line)',
         import_hint_indent: '3 spaces or 1 Tab = subtask level (max 5 levels)',
         subtasks_count: 'subtasks', cannot_complete_parent: 'Complete all subtasks first',
-        max_level_reached: 'Maximum nesting level reached (5)', already_root: 'This is already a root task'
+        max_level_reached: 'Maximum nesting level reached (5)', already_root: 'This is already a root task',
+        wip_title: '📋 In Progress',
+        wip_limit_warning: '⚠️ You cannot take more than 3 tasks at once. Complete or return one of the current tasks.',
+        wip_badge: '🔄 In Progress', wip_return_to_matrix: 'Return to matrix', wip_complete_task: 'Complete task',
+        wip_take_to_work: 'Take to work', wip_return_from_work: 'Return from work'
     }
 };
 const defaultTasksByLang = {
@@ -936,7 +944,7 @@ function openImportSidebar() {
     setTimeout(() => { document.getElementById('importText').focus(); }, 300);
 }
 
-function saveQuadrantSettings() {
+function saveQuadrantSettings(btn) {
     for (let q = 1; q <= 4; q++) {
         const t = translations[currentLang];
         quadrantConfig[q] = {
@@ -946,8 +954,8 @@ function saveQuadrantSettings() {
         };
     }
     saveQuadrantConfig(); updateQuadrantDisplay(); closeSidebar();
-    const btn = event.target, originalText = btn.textContent;
-    btn.textContent = '✓ Saved'; setTimeout(() => { btn.textContent = originalText; }, 1500);
+    const originalText = btn.textContent;
+    btn.textContent = currentLang === 'ru' ? '✓ Сохранено' : '✓ Saved'; setTimeout(() => { btn.textContent = originalText; }, 1500);
 }
 
 function resetQuadrantSettings() {
@@ -986,6 +994,14 @@ function loadTasks(forceDefault = false) {
     else { tasks = JSON.parse(JSON.stringify(defaultTasksByLang[currentLang])); tasks.forEach((t,i) => t.id = Date.now() + i); saveTasks(); }
 }
 function saveTasks() { localStorage.setItem('eisenhower_tasks', JSON.stringify(tasks)); }
+
+// Уникальный id: Date.now() с инкрементом при коллизии с существующими задачами
+function generateId() {
+    const existing = new Set(tasks.map(t => t.id));
+    let id = Date.now();
+    while (existing.has(id)) id++;
+    return id;
+}
 
 function getTaskLevel(taskId) {
     let level = 1, current = tasks.find(t => t.id === taskId);
@@ -1348,8 +1364,8 @@ function copySelected() {
 function pasteTasks() {
     if (!clipboard || clipboard.length === 0) return;
     const firstSelectedId = [...selectedTasks][0], firstTask = tasks.find(t => t.id === firstSelectedId), targetQuadrant = firstTask ? firstTask.quadrant : 1;
-    clipboard.forEach((task, index) => {
-        const newTask = {...task, id: Date.now() + index, quadrant: targetQuadrant, completed: false, parentId: null, title: task.title + (currentLang === 'ru' ? ' (копия)' : ' (copy)')};
+    clipboard.forEach((task) => {
+        const newTask = {...task, id: generateId(), quadrant: targetQuadrant, completed: false, parentId: null, title: task.title + (currentLang === 'ru' ? ' (копия)' : ' (copy)')};
         tasks.push(newTask);
     });
     saveTasks(); renderTasks(); clearSelection();
@@ -1464,24 +1480,25 @@ function saveInline(quadrant) {
     const input = document.getElementById(`inline-input-${quadrant}`), title = input.value.trim(), parentId = input.dataset.parentId ? parseInt(input.dataset.parentId) : null;
     if (!title) { alert(currentLang === 'ru' ? 'Введите название задачи' : 'Enter task name'); return; }
     if (parentId && getTaskLevel(parentId) >= MAX_LEVEL) { alert(translations[currentLang].max_level_reached); return; }
-    const newTask = { id: Date.now(), title, topic: '', date: '', quadrant, completed: false, parentId };
+    const newTask = { id: generateId(), title, topic: '', date: '', quadrant, completed: false, parentId };
     tasks.push(newTask); if (parentId) expandedTasks.add(parentId); saveTasks(); renderTasks(); cancelInline(quadrant);
 }
 
 function importFromText() {
     const text = document.getElementById('importText').value, quadrant = parseInt(document.getElementById('importQuadrant').value);
     if (!text.trim()) { alert(currentLang === 'ru' ? 'Введите текст задач' : 'Enter task text'); return; }
-    const lines = text.split('\n'), taskStack = [], baseId = Date.now(); let importedCount = 0;
+    const lines = text.split('\n'), taskStack = []; let importedCount = 0;
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i]; if (!line.trim()) continue;
-        const trimmed = line.trimLeft(), indent = line.length - trimmed.length,
-            tabs = (line.match(/\t/g) || []).length, spaces = indent - tabs;
-        let level = Math.floor(spaces / 3) + tabs; level = Math.max(1, Math.min(level, MAX_LEVEL));
+        const trimmed = line.replace(/^\s+/, ''), indent = line.length - trimmed.length,
+            indentTabs = (line.slice(0, indent).match(/\t/g) || []).length, spaces = indent - indentTabs;
+        // 3 пробела или 1 Tab = один уровень вложенности; без отступа — корневая задача (уровень 1)
+        let level = Math.floor(spaces / 3) + indentTabs + 1; level = Math.max(1, Math.min(level, MAX_LEVEL));
         const title = trimmed; if (!title) continue;
-        const newTask = { id: baseId + i, title, topic: '', date: '', quadrant, completed: false, parentId: null };
+        const newTask = { id: generateId(), title, topic: '', date: '', quadrant, completed: false, parentId: null };
         if (level > 1 && taskStack.length > 0) {
             const parentIndex = Math.min(level - 2, taskStack.length - 1), parentTask = taskStack[parentIndex];
-            if (parentTask) newTask.parentId = parentTask.id;
+            if (parentTask) { newTask.parentId = parentTask.id; expandedTasks.add(parentTask.id); }
         }
         tasks.push(newTask); taskStack.length = level - 1; taskStack.push(newTask); importedCount++;
     }
@@ -1530,7 +1547,10 @@ function saveFromSidebar() {
     const title = document.getElementById('editTitle').value.trim(); if (!title) { alert(currentLang === 'ru' ? 'Введите название задачи' : 'Enter task name'); return; }
     const parentId = document.getElementById('editParent').value, newParentId = parentId ? parseInt(parentId) : null;
     if (newParentId) { const allSubtasks = getAllSubtasks(id); if (allSubtasks.some(st => st.id === newParentId)) { alert(currentLang === 'ru' ? 'Нельзя сделать задачу подзадачей её собственной подзадачи' : 'Cannot make task a subtask of its own subtask'); return; } }
+    const oldQuadrant = tasks[taskIndex].quadrant;
     tasks[taskIndex] = {...tasks[taskIndex], title, topic: document.getElementById('editTopic').value.trim(), date: document.getElementById('editDate').value, quadrant: parseInt(document.getElementById('editQuadrant').value), parentId: newParentId, completed: document.getElementById('editCompleted').checked};
+    // Смена квадранта задачи переносит в него и все её подзадачи
+    if (tasks[taskIndex].quadrant !== oldQuadrant) getAllSubtasks(id).forEach(st => { st.quadrant = tasks[taskIndex].quadrant; });
     saveTasks(); renderTasks(); closeSidebar();
 }
 function deleteFromSidebar() {
@@ -1721,6 +1741,8 @@ function drop(e) {
     // Обновляем свойства задачи
     draggedTask.quadrant = newQuadrantId;
     draggedTask.parentId = newParentId;
+    // Квадрант потомков синхронизируется с перемещаемой задачей
+    draggedSubtasks.forEach(st => { st.quadrant = newQuadrantId; });
     
     // Вставляем задачу в нужное место
     if (insertAfterTaskId) {
@@ -1774,14 +1796,6 @@ function drop(e) {
         });
     }
 }
-function getDragAfterElement(container, y) {
-    const draggableElements = [...container.querySelectorAll('.task-card:not(.dragging)')];
-    return draggableElements.reduce((closest, child) => {
-        const box = child.getBoundingClientRect(), offset = y - box.top - box.height / 2;
-        if (offset < 0 && offset > closest.offset) return { offset, element: child }; else return closest;
-    }, { offset: Number.NEGATIVE_INFINITY }).element;
-}
-
 // ✅ ИСПРАВЛЕНА ФУНКЦИЯ ЭКСПОРТА
 function exportData() {
     const data = { tasks, quadrantConfig, language: currentLang };
@@ -1797,6 +1811,8 @@ function importData(input) {
     const reader = new FileReader(); reader.onload = function(e) {
         try {
             const data = JSON.parse(e.target.result);
+            // Формат встречи (eisenhower-meeting-import) добавляется к текущим задачам, бэкап — заменяет их
+            if (data.format === 'eisenhower-meeting-import') { importMeetingJson(data); return; }
             if (data.tasks && Array.isArray(data.tasks)) {
                 tasks = data.tasks;
                 if (data.quadrantConfig) { quadrantConfig = data.quadrantConfig; saveQuadrantConfig(); updateQuadrantDisplay(); }
@@ -1806,6 +1822,48 @@ function importData(input) {
             } else alert(currentLang === 'ru' ? 'Неверный формат файла' : 'Invalid file format');
         } catch (err) { alert(currentLang === 'ru' ? 'Ошибка чтения файла' : 'Error reading file'); }
     }; reader.readAsText(file);
+    input.value = ''; // позволяет повторно выбрать тот же файл (перегенерированный JSON встречи)
+}
+
+// === Импорт встречи (формат eisenhower-meeting-import) ===
+// Приводит due к datetime-local матрицы: дата без времени -> "YYYY-MM-DDT00:00", с временем -> отсекаем секунды
+function normalizeImportDue(due) {
+    if (typeof due !== 'string' || !due.trim()) return '';
+    const s = due.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s + 'T00:00';
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) return s.slice(0, 16);
+    return '';
+}
+
+function importMeetingJson(data) {
+    if (data.version !== 1 || typeof data.title !== 'string' || !data.title.trim() || !Array.isArray(data.agreements)) {
+        alert(currentLang === 'ru' ? 'Неверный формат файла встречи' : 'Invalid meeting file format');
+        return;
+    }
+    let added = 0, skippedDepth = 0, skippedInvalid = 0;
+    // Корень встречи всегда Q2 и без дедлайна; существующие задачи не трогаются — только добавление
+    const root = { id: generateId(), title: data.title.trim(), topic: '', date: '', quadrant: 2, completed: false, parentId: null };
+    tasks.push(root);
+    expandedTasks.add(root.id);
+    const addNode = (node, parentId, level, parentDone) => {
+        if (typeof node !== 'object' || node === null || typeof node.title !== 'string' || !node.title.trim()) { skippedInvalid++; return; }
+        if (level > MAX_LEVEL) { skippedDepth++; return; }
+        const completed = node.done === true || parentDone === true;
+        const t = { id: generateId(), title: node.title.trim(), topic: typeof node.context === 'string' && node.context.trim() ? node.context.trim() : '', date: normalizeImportDue(node.due), quadrant: node.urgent === true ? 1 : 2, completed, parentId };
+        tasks.push(t); added++;
+        if (Array.isArray(node.children) && node.children.length) {
+            if (level < MAX_LEVEL) {
+                expandedTasks.add(t.id);
+                node.children.forEach(ch => addNode(ch, t.id, level + 1, completed));
+            } else skippedDepth += node.children.length;
+        }
+    };
+    data.agreements.forEach(a => addNode(a, root.id, 2, root.completed));
+    selectedTasks.clear(); clipboard = null; saveTasks(); renderTasks();
+    let msg = currentLang === 'ru' ? `Встреча импортирована: добавлено задач ${added + 1}` : `Meeting imported: ${added + 1} tasks added`;
+    if (skippedDepth) msg += currentLang === 'ru' ? `, пропущено по глубине (макс. ${MAX_LEVEL}): ${skippedDepth}` : `, skipped by depth (max ${MAX_LEVEL}): ${skippedDepth}`;
+    if (skippedInvalid) msg += currentLang === 'ru' ? `, пропущено без названия: ${skippedInvalid}` : `, skipped without title: ${skippedInvalid}`;
+    alert(msg);
 }
 
 // === Copy topic to clipboard ===
@@ -1891,6 +1949,7 @@ function copyTopicToClipboard(text) {
         const wipTasksList = document.getElementById('wipTasksList');
         const wipCountSpan = document.getElementById('wipCount');
         const wipWarning = document.getElementById('wipWarning');
+        const t = translations[currentLang];
         
         if (!wipSection) return;
         
@@ -1923,11 +1982,11 @@ function copyTopicToClipboard(text) {
                         ${pathHtml}
                         <div class="wip-task-content">
                             <span class="wip-task-title" title="${escapeHtml(task.title)}">${escapeHtml(task.title)}</span>
-                            <span class="wip-task-meta">${(quadrantConfig[task.quadrant] || {}).name || 'Квадрант ' + task.quadrant}</span>
-                            
+                            <span class="wip-task-meta">${(quadrantConfig[task.quadrant] || {}).name || (currentLang === 'ru' ? 'Квадрант ' : 'Quadrant ') + task.quadrant}</span>
+
                             <div class="wip-task-actions">
-                                <button class="btn-icon wip-return-btn" onclick="returnFromWork(${task.id})" title="Вернуть в матрицу">↩️</button>
-                                <button class="btn-icon wip-complete-btn" onclick="toggleComplete(${task.id})" title="Завершить задачу">🏁</button>
+                                <button class="btn-icon wip-return-btn" onclick="returnFromWork(${task.id})" title="${t.wip_return_to_matrix}">↩️</button>
+                                <button class="btn-icon wip-complete-btn" onclick="toggleComplete(${task.id})" title="${t.wip_complete_task}">🏁</button>
                             </div>
                         </div>
                     `;
@@ -1944,13 +2003,14 @@ function copyTopicToClipboard(text) {
             
             if (workTasks.has(taskId)) {
                 card.classList.add('in-work');
-                if (!card.querySelector('.in-work-badge')) {
-                    const badge = document.createElement('div');
+                let badge = card.querySelector('.in-work-badge');
+                if (!badge) {
+                    badge = document.createElement('div');
                     badge.className = 'in-work-badge';
-                    badge.textContent = '🔄 В работе';
                     card.style.position = 'relative';
                     card.appendChild(badge);
                 }
+                badge.textContent = t.wip_badge;
             } else {
                 card.classList.remove('in-work');
                 const badge = card.querySelector('.in-work-badge');
@@ -1971,17 +2031,17 @@ function copyTopicToClipboard(text) {
                     takeBtn = document.createElement('button');
                     takeBtn.className = 'btn-icon take-to-work-btn';
                     takeBtn.innerHTML = '📋';
-                    takeBtn.title = 'Взять в работу';
-                    takeBtn.onclick = (e) => { 
-                        e.stopPropagation(); 
-                        takeToWork(taskId); 
+                    takeBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        takeToWork(taskId);
                     };
                     actionsDiv.insertBefore(takeBtn, actionsDiv.firstChild);
                 }
+                takeBtn.title = t.wip_take_to_work;
             } else if (takeBtn) {
                 takeBtn.remove();
             }
-            
+
             // Кнопка "Вернуть из работы"
             let returnBtn = actionsDiv.querySelector('.return-from-work-btn');
             if (workTasks.has(taskId)) {
@@ -1989,30 +2049,27 @@ function copyTopicToClipboard(text) {
                     returnBtn = document.createElement('button');
                     returnBtn.className = 'btn-icon return-from-work-btn';
                     returnBtn.innerHTML = '↩️';
-                    returnBtn.title = 'Вернуть из работы';
-                    returnBtn.onclick = (e) => { 
-                        e.stopPropagation(); 
-                        returnFromWork(taskId); 
+                    returnBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        returnFromWork(taskId);
                     };
                     actionsDiv.insertBefore(returnBtn, actionsDiv.firstChild);
                 }
+                returnBtn.title = t.wip_return_from_work;
             } else if (returnBtn) {
                 returnBtn.remove();
             }
         });
     }
 
-    function updateWIPCounter() {
-        updateWipUI();
-    }
-    
     function escapeHtml(str) {
         if (!str) return '';
-        return str.replace(/[&<>]/g, function(m) {
+        return str.replace(/[&<>"']/g, function(m) {
             if (m === '&') return '&amp;';
             if (m === '<') return '&lt;';
             if (m === '>') return '&gt;';
-            return m;
+            if (m === '"') return '&quot;';
+            return '&#39;';
         });
     }
     
@@ -2039,33 +2096,34 @@ function copyTopicToClipboard(text) {
     
     function takeToWork(taskId) {
         const task = tasks.find(t => t.id === taskId);
+        const ru = currentLang === 'ru';
         if (!task) return;
         if (task.completed) {
-            showWipToast('❌ Нельзя взять в работу выполненную задачу', true);
+            showWipToast(ru ? '❌ Нельзя взять в работу выполненную задачу' : '❌ Cannot take a completed task to work', true);
             return;
         }
         if (workTasks.has(taskId)) {
-            showWipToast('📋 Задача уже в работе', true);
+            showWipToast(ru ? '📋 Задача уже в работе' : '📋 Task is already in progress', true);
             return;
         }
         if (workTasks.size >= 3) {
-            showWipToast('⚠️ Лимит: нельзя работать более чем над 3 задачами одновременно!', true);
+            showWipToast(ru ? '⚠️ Лимит: нельзя работать более чем над 3 задачами одновременно!' : '⚠️ Limit: no more than 3 tasks in progress at once!', true);
             return;
         }
         workTasks.add(taskId);
         saveWorkTasks();
         updateWipUI();
-        showWipToast('✅ Задача "' + escapeHtml(task.title) + '" взята в работу', false);
+        showWipToast(ru ? `✅ Задача "${task.title}" взята в работу` : `✅ Task "${task.title}" taken to work`, false);
     }
-    
+
     function returnFromWork(taskId) {
         const task = tasks.find(t => t.id === taskId);
         if (workTasks.has(taskId)) {
             workTasks.delete(taskId);
             saveWorkTasks();
             updateWipUI();
-            const taskName = task ? escapeHtml(task.title) : 'Задача';
-            showWipToast('↩️ ' + taskName + ' возвращена в матрицу', false);
+            const taskName = task ? task.title : (currentLang === 'ru' ? 'Задача' : 'Task');
+            showWipToast(currentLang === 'ru' ? `↩️ ${taskName} возвращена в матрицу` : `↩️ ${taskName} returned to matrix`, false);
         }
     }
     
