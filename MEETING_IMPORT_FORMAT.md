@@ -111,6 +111,8 @@ The field set is the same at every nesting level — for an agreement and for ta
 
 ## Full example
 
+A ready-to-import copy of this example lives in [meeting-import-example.json](meeting-import-example.json).
+
 ```json
 {
   "format": "eisenhower-meeting-import",

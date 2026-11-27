@@ -1,0 +1,27 @@
+{
+  "format": "eisenhower-meeting-import",
+  "version": 1,
+  "title": "Meeting 27.11.2026 — Release planning",
+  "agreements": [
+    {
+      "title": "Alex — prepare the release checklist and show it to the team",
+      "due": "2026-12-04",
+      "urgent": true,
+      "context": "Re: Release checklist",
+      "children": [
+        {
+          "title": "Draft the checklist: scope, owners, dates",
+          "due": "2026-12-01"
+        },
+        {
+          "title": "Review the checklist with the team lead",
+          "due": "2026-12-04"
+        }
+      ]
+    },
+    { "title": "Maria — prepare the architect's opinion on the new integration" },
+    { "title": "Keep the current process until the new one is approved" },
+    { "title": "Split the next discussion: backend and frontend — separately" },
+    { "title": "Inform stakeholders about the outcome of the review" }
+  ]
+}

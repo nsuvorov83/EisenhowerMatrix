@@ -63,6 +63,8 @@ Another main task
 
 Format specification and rules for generating the JSON: [MEETING_IMPORT_FORMAT.md](MEETING_IMPORT_FORMAT.md).
 
+A ready-to-import example: [meeting-import-example.json](meeting-import-example.json) — download it and load it via "Load JSON" to see the result (it adds tasks without touching yours).
+
 ## License
 MIT
 
